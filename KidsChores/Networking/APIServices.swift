@@ -22,6 +22,10 @@ protocol AuthService {
     /// Redeem a refresh token for a fresh (rotated) token pair — `POST /v1/auth/refresh`.
     func refresh(_ request: RefreshRequest) async throws -> AuthTokens
 
+    /// Teen redeems a parent-issued link code + picks credentials, attaching a
+    /// real login to their existing profile — `POST /v1/auth/link`.
+    func link(_ request: LinkRequest) async throws -> AuthTokens
+
     /// Exchanges an Apple identity token for session tokens. Deferred to a later
     /// phase (needs the Sign in with Apple entitlement) — kept ready here.
     func signInWithApple(_ request: AppleSignInRequest) async throws -> AuthTokens
@@ -30,11 +34,19 @@ protocol AuthService {
 // MARK: - Account (the signed-in parent's own login)
 
 protocol AccountService {
-    /// Change the account password. ⚠️ Assumed `POST /v1/auth/change-password`.
+    /// Change the account password — `POST /v1/auth/change-password`.
     func changePassword(_ request: ChangePasswordRequest) async throws
     /// Permanently delete the account (and, for a sole owner, the household).
-    /// ⚠️ Assumed `DELETE /v1/account`.
+    /// ⚠️ Assumed `DELETE /v1/account` — not yet implemented server-side.
     func deleteAccount() async throws
+}
+
+// MARK: - Push
+
+protocol PushService {
+    /// Register/replace (`token`) or unregister (`nil`) the APNs device token —
+    /// `PATCH /v1/auth/push-token`.
+    func updatePushToken(_ token: String?) async throws
 }
 
 // MARK: - Household & members
@@ -42,10 +54,14 @@ protocol AccountService {
 protocol HouseholdService {
     func household() async throws -> Household
     func updateHousehold(name: String?, timezone: String?, pointsLabel: String?,
-                         excusedPayoutPolicy: ExcusedPayoutPolicy?, gracePeriodHours: Int?) async throws -> Household
+                         excusedPayoutPolicy: ExcusedPayoutPolicy?, gracePeriodHours: Int?,
+                         taskReminderMinutesBeforeDue: Int?) async throws -> Household
     func members() async throws -> [Member]
     func createTeen(_ request: CreateTeenRequest) async throws -> Member
     func deleteMember(id: String) async throws
+    /// Generate a single-use 6-digit code (24h) the teen redeems on their own
+    /// device — `POST /v1/household/members/{id}/link-code`. Parent only.
+    func generateLinkCode(memberID: String) async throws -> LinkCodeResponse
     /// Shared-device PIN check (§4.4). Always returns a result on 200; throws
     /// `.rateLimited` on 429, `.notFound` if the member isn't in the household.
     func verifyPIN(memberID: String, pin: String) async throws -> VerifyPINResponse
@@ -118,5 +134,5 @@ protocol ReportService {
 
 /// Convenience umbrella for composition roots / previews that want everything.
 /// Individual features should still depend on the narrow protocols above.
-typealias KidsChoresAPI = AuthService & AccountService & HouseholdService & DefinitionService
-    & TaskService & ApprovalService & SeriesService & WalletService & ReportService
+typealias KidsChoresAPI = AuthService & AccountService & PushService & HouseholdService
+    & DefinitionService & TaskService & ApprovalService & SeriesService & WalletService & ReportService

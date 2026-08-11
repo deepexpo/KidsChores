@@ -96,6 +96,15 @@ final class URLSessionHTTPClient: HTTPClient {
         }
         guard (200..<300).contains(http.statusCode) else {
             let detail = (try? decoder.decode(APIErrorEnvelope.self, from: data))?.detail
+            // Global session-invalidation interceptor. A 401 on an *authenticated*
+            // request means the token the server saw is no longer valid — expired,
+            // revoked, or the account/household was reset server-side. A locally
+            // stored token is not proof of a live session, so clear it and route
+            // back to sign-in. Unauthenticated calls (login/register/link) are
+            // exempt: a 401 there is a credentials error, not an expired session.
+            if http.statusCode == 401, request.requiresAuth {
+                await MainActor.run { NotificationCenter.default.post(name: .sessionExpired, object: nil) }
+            }
             throw APIError.from(status: http.statusCode, detail: detail)
         }
         return data

@@ -20,6 +20,9 @@ struct Household: Decodable, Identifiable, Hashable {
     let excusedPayoutPolicy: ExcusedPayoutPolicy
     /// 1–72.
     let gracePeriodHours: Int
+    /// Lead time for the teen "task due soon" push, 5–1440 min (default 60).
+    /// Optional for backward-compatibility with older responses.
+    let taskReminderMinutesBeforeDue: Int?
     let createdAt: Date
 
     enum CodingKeys: String, CodingKey {
@@ -27,6 +30,7 @@ struct Household: Decodable, Identifiable, Hashable {
         case pointsLabel = "points_label"
         case excusedPayoutPolicy = "excused_payout_policy"
         case gracePeriodHours = "grace_period_hours"
+        case taskReminderMinutesBeforeDue = "task_reminder_minutes_before_due"
         case createdAt = "created_at"
     }
 }

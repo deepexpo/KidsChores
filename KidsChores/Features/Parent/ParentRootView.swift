@@ -54,22 +54,33 @@ struct ParentRootView: View {
 
 private struct ParentTabView: View {
     @Environment(AppSession.self) private var session
+    @State private var selection: ParentSection = .inbox
 
     var body: some View {
-        TabView {
-            Tab(ParentSection.inbox.title, systemImage: ParentSection.inbox.systemImage) {
+        TabView(selection: $selection) {
+            Tab(ParentSection.inbox.title, systemImage: ParentSection.inbox.systemImage, value: .inbox) {
                 parentSectionView(.inbox, session: session)
             }
-            Tab(ParentSection.family.title, systemImage: ParentSection.family.systemImage) {
+            Tab(ParentSection.family.title, systemImage: ParentSection.family.systemImage, value: .family) {
                 parentSectionView(.family, session: session)
             }
-            Tab(ParentSection.tasks.title, systemImage: ParentSection.tasks.systemImage) {
+            Tab(ParentSection.tasks.title, systemImage: ParentSection.tasks.systemImage, value: .tasks) {
                 parentSectionView(.tasks, session: session)
             }
-            Tab(ParentSection.reports.title, systemImage: ParentSection.reports.systemImage) {
+            Tab(ParentSection.reports.title, systemImage: ParentSection.reports.systemImage, value: .reports) {
                 parentSectionView(.reports, session: session)
             }
         }
+        .onAppear { routeDeepLink() }
+        .onChange(of: session.pendingDeepLink) { routeDeepLink() }
+    }
+
+    /// A parent's only actionable notification destination is the Inbox
+    /// (approvals + claims), whether the payload is `.inbox` or a `.task`.
+    private func routeDeepLink() {
+        guard session.pendingDeepLink != nil else { return }
+        selection = .inbox
+        session.clearDeepLink()
     }
 }
 
@@ -101,6 +112,8 @@ private struct ParentSplitView: View {
             .sheet(isPresented: $showAccount) {
                 AccountView()
             }
+            .onAppear { routeDeepLink() }
+            .onChange(of: session.pendingDeepLink) { routeDeepLink() }
         } detail: {
             if let selection {
                 parentSectionView(selection, session: session)
@@ -110,6 +123,13 @@ private struct ParentSplitView: View {
                                   subtitle: "Pick a section from the sidebar to get started.")
             }
         }
+    }
+
+    /// A parent's only actionable notification destination is the Inbox.
+    private func routeDeepLink() {
+        guard session.pendingDeepLink != nil else { return }
+        selection = .inbox
+        session.clearDeepLink()
     }
 
     private var sidebarHeader: some View {

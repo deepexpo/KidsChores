@@ -206,6 +206,19 @@ struct VerifyPINRequest: Encodable {
     let pin: String
 }
 
+/// Body for `PATCH /v1/auth/push-token`. `nil` unregisters (on sign-out).
+struct PushTokenRequest: Encodable {
+    let pushToken: String?
+
+    enum CodingKeys: String, CodingKey { case pushToken = "push_token" }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        // Emit explicit null when unregistering, not an omitted key.
+        try container.encode(pushToken, forKey: .pushToken)
+    }
+}
+
 /// Body for setting/changing/clearing a teen's shared-device PIN.
 /// ⚠️ Assumed contract `PUT /v1/household/members/{id}/pin` — not in the API
 /// reference yet (see docs/auth-endpoints.md). `nil` clears the PIN.

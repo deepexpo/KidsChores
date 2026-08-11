@@ -63,6 +63,26 @@ struct ChangePasswordRequest: Encodable {
     }
 }
 
+/// `POST /v1/household/members/{id}/link-code` — parent generates a code the
+/// teen redeems on their own device to attach real credentials to their profile.
+struct LinkCodeResponse: Decodable {
+    let code: String
+    let expiresAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case code
+        case expiresAt = "expires_at"
+    }
+}
+
+/// Body for `POST /v1/auth/link` — teen redeems the code + picks credentials.
+/// Unauthenticated; returns `AuthTokens` for the *existing* teen profile.
+struct LinkRequest: Encodable {
+    let code: String
+    let email: String
+    let password: String
+}
+
 /// Response from `POST /v1/auth/apple`. Sign-in *is* signup for a new Apple ID.
 struct AuthTokens: Decodable {
     let accessToken: String

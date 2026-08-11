@@ -2,12 +2,12 @@
 //  AuthViewModel.swift
 //  KidsChores
 //
-//  Drives email/password login and registration. Keeps auth logic out of the
-//  view (SRP) and depends only on `AuthService` (DIP), not the whole API.
-//  Sign in with Apple is deferred to a later phase.
+//  Drives email/password login + registration and Sign in with Apple. Keeps
+//  auth logic out of the view (SRP) and depends only on `AuthService` (DIP).
 //
 
 import Foundation
+import AuthenticationServices
 
 @MainActor
 @Observable
@@ -84,6 +84,74 @@ final class AuthViewModel {
     func toggleMode() {
         mode = (mode == .login) ? .register : .login
         errorMessage = nil
+    }
+
+    // MARK: - Sign in with Apple
+
+    func configureAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        request.requestedScopes = [.fullName, .email]
+    }
+
+    func handleApple(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case let .success(authorization):
+            Task { await exchangeApple(authorization) }
+        case let .failure(error):
+            // A user cancel isn't worth surfacing as an error.
+            if (error as? ASAuthorizationError)?.code == .canceled { return }
+            errorMessage = "Sign in couldn't complete. Please try again."
+        }
+    }
+
+    private func exchangeApple(_ authorization: ASAuthorization) async {
+        guard
+            let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+            let tokenData = credential.identityToken,
+            let identityToken = String(data: tokenData, encoding: .utf8)
+        else {
+            errorMessage = "Sign in couldn't complete. Please try again."
+            return
+        }
+        isSubmitting = true
+        errorMessage = nil
+        defer { isSubmitting = false }
+
+        let displayName = Self.appleDisplayName(from: credential)
+        do {
+            let tokens = try await service.signInWithApple(
+                AppleSignInRequest(identityToken: identityToken, displayName: displayName))
+            onSignedIn(tokens, credential.email ?? "")
+        } catch let error as APIError {
+            errorMessage = Self.appleMessage(for: error)
+        } catch {
+            errorMessage = "Something went wrong. Please try again."
+        }
+    }
+
+    /// Apple failures shouldn't reuse the email-login wording. A 401 here means
+    /// the backend rejected the identity token (usually an audience/bundle-id
+    /// config mismatch), not a wrong password.
+    private static func appleMessage(for error: APIError) -> String {
+        switch error {
+        case .unauthorized, .unprocessable:
+            return "Apple sign-in was rejected by the server. Please try again or use email."
+        case .rateLimited:
+            return "Too many attempts. Please wait a moment and try again."
+        case .transport:
+            return "Couldn't reach the server. Check your connection and try again."
+        case .forbidden, .notFound, .server, .decoding:
+            return "Something went wrong with Apple sign-in. Please try again."
+        }
+    }
+
+    /// Apple only provides `fullName` on the *first* authorization; the backend
+    /// only uses `display_name` the first time this Apple ID is seen anyway.
+    private static func appleDisplayName(from credential: ASAuthorizationAppleIDCredential) -> String {
+        if let name = credential.fullName {
+            let formatted = PersonNameComponentsFormatter().string(from: name)
+            if !formatted.isEmpty { return formatted }
+        }
+        return "Parent"
     }
 
     private static func message(for error: APIError) -> String {

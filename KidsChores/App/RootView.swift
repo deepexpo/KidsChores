@@ -26,6 +26,8 @@ struct RootView: View {
                 .zIndex(1)
             }
         }
+        // Every due time / day label renders in the household's timezone.
+        .environment(\.householdTimeZone, session.householdTimeZone)
     }
 
     @ViewBuilder

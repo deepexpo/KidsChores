@@ -116,7 +116,11 @@ struct FamilyMemberDetailView: View {
     @State private var showAdjust = false
     @State private var showSetPIN = false
     @State private var showDeleteConfirm = false
+    @State private var showLinkCode = false
     @Environment(\.dismiss) private var dismiss
+
+    /// Kept for the "Link this teen's phone" sheet (generates the link code).
+    private let householdService: HouseholdService
 
     /// Called after the teen is removed, so the Family list can refresh.
     var onDeleted: () -> Void = {}
@@ -125,6 +129,7 @@ struct FamilyMemberDetailView: View {
          walletService: WalletService, householdService: HouseholdService, pinStore: PINStore,
          onDeleted: @escaping () -> Void = {}) {
         self.onDeleted = onDeleted
+        self.householdService = householdService
         _vm = State(initialValue: MemberDetailViewModel(
             member: member, completedThisWeek: completedThisWeek,
             totalThisWeek: totalThisWeek, walletService: walletService,
@@ -182,6 +187,16 @@ struct FamilyMemberDetailView: View {
                      : "Add a PIN so \(vm.member.displayName)'s profile is gated on a shared family device.")
             }
 
+            Section {
+                Button {
+                    showLinkCode = true
+                } label: {
+                    Label("Link \(vm.member.displayName)'s phone", systemImage: "iphone.and.arrow.forward")
+                }
+            } footer: {
+                Text("Generate a code \(vm.member.displayName) enters on their own phone to sign in with their own email and password.")
+            }
+
             Section("Recent history") {
                 if vm.ledger.isEmpty {
                     Text("No history yet.").font(.subheadline).foregroundStyle(.secondary)
@@ -226,6 +241,11 @@ struct FamilyMemberDetailView: View {
             ) { code in
                 Task { await vm.updatePIN(code) }
             }
+        }
+        .sheet(isPresented: $showLinkCode) {
+            LinkCodeSheet(memberName: vm.member.displayName,
+                          memberID: vm.member.id,
+                          service: householdService)
         }
         .confirmationDialog("Remove \(vm.member.displayName)?",
                             isPresented: $showDeleteConfirm, titleVisibility: .visible) {

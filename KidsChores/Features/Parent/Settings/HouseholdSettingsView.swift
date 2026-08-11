@@ -118,6 +118,18 @@ struct HouseholdSettingsView: View {
             }
 
             Section {
+                Stepper(value: $vm.reminderMinutes, in: 5...1440, step: 5) {
+                    HStack {
+                        Text("Reminder lead time")
+                        Spacer()
+                        Text("\(vm.reminderMinutes) min").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+            } footer: {
+                Text("How long before a task is due the teen gets a \"due soon\" notification.")
+            }
+
+            Section {
                 Button {
                     // Only set a passcode the first time; reuse it afterwards.
                     if session.hasParentPasscode {

@@ -32,6 +32,8 @@ struct TaskDetailView: View {
     let onComplete: () -> Void
     let onExcuse: () -> Void
 
+    @Environment(\.householdTimeZone) private var timeZone
+
     var body: some View {
         List {
             Section {
@@ -48,7 +50,7 @@ struct TaskDetailView: View {
 
             Section {
                 LabeledContent("Due") {
-                    Text(detail.dueAt, format: .dateTime.weekday(.wide).hour().minute())
+                    Text(detail.dueAt.longDayTime(in: timeZone))
                 }
                 LabeledContent("Payout") {
                     Text(detail.requiresReview ? "After a parent approves" : "Automatic when marked done")

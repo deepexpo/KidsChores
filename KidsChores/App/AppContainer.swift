@@ -63,6 +63,6 @@ struct AppContainer {
            let url = URL(string: raw) {
             return url
         }
-        return URL(string: "http://localhost:8000")!
+        return URL(string: "https://kidschores-api.fly.dev")!
     }
 }

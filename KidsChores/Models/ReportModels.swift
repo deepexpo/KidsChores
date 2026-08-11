@@ -11,13 +11,15 @@ import Foundation
 
 /// One week's aggregates for a teen.
 struct ReportWeek: Decodable, Identifiable {
-    /// Week start, `YYYY-MM-DD` (household-local).
+    /// Week start, `YYYY-MM-DD` (household-local, Monday-start).
     let weekStart: String
-    /// Completion rate 0…1 (completed / non-cancelled tasks that week).
-    let completionRate: Double
+    /// Completion rate = completed / (completed + missed); excused & cancelled
+    /// are excluded. **`nil`** (not 0) when the week had no complete-or-missed
+    /// tasks at all — render as a gap, never a 0% bar (API §11).
+    let completionRate: Double?
     /// Number of excuses submitted that week.
     let excuseCount: Int
-    /// Net points earned that week.
+    /// Gross points earned that week (completions + bonuses; not claims/reversals).
     let pointsEarned: Int
 
     var id: String { weekStart }

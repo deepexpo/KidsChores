@@ -18,6 +18,8 @@ struct TaskRow: View {
     /// Small secondary badges (e.g. "Note", "Series") shown under the title.
     var secondaryBadges: [String] = []
 
+    @Environment(\.householdTimeZone) private var timeZone
+
     private var isDone: Bool { status == .complete || status == .excused }
 
     var body: some View {
@@ -34,7 +36,7 @@ struct TaskRow: View {
                     .strikethrough(isDone, color: .secondary)
                     .foregroundStyle(isDone ? .secondary : .primary)
                 HStack(spacing: 6) {
-                    Text(dueAt, format: .dateTime.hour().minute())
+                    Text(dueAt.shortTime(in: timeZone))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     ForEach(secondaryBadges, id: \.self) { badge in

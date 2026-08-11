@@ -22,7 +22,8 @@ struct TodayView: View {
          walletService: WalletService,
          definitionCache: DefinitionCache,
          outbox: Outbox,
-         taskCache: TaskCache) {
+         taskCache: TaskCache,
+         initialTaskID: String? = nil) {
         _vm = State(initialValue: TodayViewModel(
             memberID: memberID,
             taskService: taskService,
@@ -30,6 +31,9 @@ struct TodayView: View {
             definitionCache: definitionCache,
             outbox: outbox,
             taskCache: taskCache))
+        // Preselect a task opened from a tapped notification; the detail pane
+        // resolves it once the list loads (§7.4).
+        _selectedRowID = State(initialValue: initialTaskID)
     }
 
     var body: some View {

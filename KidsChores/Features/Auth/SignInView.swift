@@ -2,18 +2,22 @@
 //  SignInView.swift
 //  KidsChores
 //
-//  Launch-with-no-session screen (ios-prd §5). For this phase we use an
-//  email/password flow; Sign in with Apple is deferred to a later phase (it
-//  needs the paid-account entitlement and a backend Apple-token verifier).
+//  Launch-with-no-session screen (ios-prd §5). Sign in with Apple is the primary
+//  path (HIG); email/password sits below it. Apple requires the "Sign in with
+//  Apple" capability on the target — it compiles without it, but only works once
+//  the capability is added in Signing & Capabilities.
 //
 
 import SwiftUI
+import AuthenticationServices
 
 struct SignInView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var model: AuthViewModel?
     @State private var appeared = false
+    @State private var showLink = false
 
     var body: some View {
         VStack(spacing: 20) {
@@ -36,7 +40,7 @@ struct SignInView: View {
         .onAppear {
             if model == nil {
                 model = AuthViewModel(service: session.api) { tokens, email in
-                    session.rememberAccountEmail(email)
+                    if !email.isEmpty { session.rememberAccountEmail(email) }  // Apple may omit it
                     session.didSignIn(tokens)
                 }
             }
@@ -74,6 +78,20 @@ struct SignInView: View {
     private func form(_ model: AuthViewModel) -> some View {
         @Bindable var model = model
         VStack(spacing: 12) {
+            SignInWithAppleButton(.signIn,
+                                  onRequest: model.configureAppleRequest,
+                                  onCompletion: model.handleApple)
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .frame(height: 50)
+                .disabled(model.isSubmitting)
+
+            HStack {
+                VStack { Divider() }
+                Text("or").font(.caption).foregroundStyle(.secondary)
+                VStack { Divider() }
+            }
+            .padding(.vertical, 2)
+
             Picker("Mode", selection: $model.mode) {
                 ForEach(AuthViewModel.Mode.allCases, id: \.self) { mode in
                     Text(mode.rawValue).tag(mode)
@@ -120,6 +138,16 @@ struct SignInView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!model.canSubmit)
+
+            Button("I have a code") { showLink = true }
+                .font(.footnote)
+                .padding(.top, 2)
+        }
+        .sheet(isPresented: $showLink) {
+            LinkTeenView(service: session.api) { tokens, email in
+                if !email.isEmpty { session.rememberAccountEmail(email) }
+                session.didSignIn(tokens)
+            }
         }
     }
 }

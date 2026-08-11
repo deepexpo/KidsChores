@@ -83,24 +83,31 @@ struct ReportsView: View {
     // MARK: - Charts
 
     private func completionCard(_ weeks: [ReportWeek]) -> some View {
-        card(title: "Completion rate", subtitle: "Share of tasks completed each week") {
-            Chart(weeks) { week in
-                LineMark(x: .value("Week", week.date, unit: .weekOfYear),
-                         y: .value("Completion", week.completionRate))
-                    .interpolationMethod(.catmullRom)
-                    .foregroundStyle(Color.accentColor)
-                PointMark(x: .value("Week", week.date, unit: .weekOfYear),
-                          y: .value("Completion", week.completionRate))
-                    .foregroundStyle(Color.accentColor)
-                AreaMark(x: .value("Week", week.date, unit: .weekOfYear),
-                         y: .value("Completion", week.completionRate))
-                    .interpolationMethod(.catmullRom)
-                    .foregroundStyle(LinearGradient(colors: [.accentColor.opacity(0.25), .clear],
-                                                    startPoint: .top, endPoint: .bottom))
-            }
-            .chartYScale(domain: 0...1)
-            .chartYAxis {
-                AxisMarks(format: .percent, values: [0, 0.5, 1])
+        // Only weeks with a value — nil weeks (no complete-or-missed tasks) are
+        // gaps, not 0% (API §11). ReportWeek is Identifiable by week_start.
+        let weeksWithData = weeks.filter { $0.completionRate != nil }
+        return card(title: "Completion rate", subtitle: "Share of tasks completed each week") {
+            if weeksWithData.isEmpty {
+                Text("No completed or missed tasks yet.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 140)
+            } else {
+                Chart(weeksWithData) { week in
+                    LineMark(x: .value("Week", week.date, unit: .weekOfYear),
+                             y: .value("Completion", week.completionRate ?? 0))
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(Color.accentColor)
+                    PointMark(x: .value("Week", week.date, unit: .weekOfYear),
+                              y: .value("Completion", week.completionRate ?? 0))
+                        .foregroundStyle(Color.accentColor)
+                    AreaMark(x: .value("Week", week.date, unit: .weekOfYear),
+                             y: .value("Completion", week.completionRate ?? 0))
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(LinearGradient(colors: [.accentColor.opacity(0.25), .clear],
+                                                        startPoint: .top, endPoint: .bottom))
+                }
+                .chartYScale(domain: 0...1)
+                .chartYAxis { AxisMarks(format: .percent, values: [0, 0.5, 1]) }
             }
         }
     }

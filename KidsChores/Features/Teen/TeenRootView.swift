@@ -9,6 +9,9 @@
 
 import SwiftUI
 
+/// The teen's top-level tabs (used for programmatic selection on a deep link).
+private enum TeenTab: Hashable { case today, week, wallet, switchProfile }
+
 struct TeenRootView: View {
     @Environment(AppSession.self) private var session
     let memberID: String
@@ -16,33 +19,52 @@ struct TeenRootView: View {
     var profileName: String? = nil
     var onSwitchProfile: (() -> Void)? = nil
 
+    @State private var selection: TeenTab = .today
+    /// Task instance to open in Today from a tapped notification. Changing it
+    /// re-identifies the Today tab so the selection takes effect even when the
+    /// tab is already on screen.
+    @State private var deepLinkedTaskID: String?
+
     var body: some View {
-        TabView {
-            Tab("Today", systemImage: "checklist") {
+        TabView(selection: $selection) {
+            Tab("Today", systemImage: "checklist", value: .today) {
                 TodayView(memberID: memberID,
                           taskService: session.api,
                           walletService: session.api,
                           definitionCache: session.definitionCache,
                           outbox: session.outbox,
-                          taskCache: session.taskCache)
+                          taskCache: session.taskCache,
+                          initialTaskID: deepLinkedTaskID)
+                    .id(deepLinkedTaskID)
             }
-            Tab("Week", systemImage: "calendar") {
+            Tab("Week", systemImage: "calendar", value: .week) {
                 WeekView(memberID: memberID,
                          taskService: session.api,
                          definitionCache: session.definitionCache,
                          outbox: session.outbox,
                          taskCache: session.taskCache)
             }
-            Tab("Wallet", systemImage: "star.circle") {
+            Tab("Wallet", systemImage: "star.circle", value: .wallet) {
                 WalletView(memberID: memberID, walletService: session.api)
             }
             if let onSwitchProfile {
-                Tab("Switch", systemImage: "person.crop.circle.badge.xmark") {
+                Tab("Switch", systemImage: "person.crop.circle.badge.xmark", value: .switchProfile) {
                     SwitchProfileView(profileName: profileName ?? "this profile",
                                       onSwitch: onSwitchProfile)
                 }
             }
         }
+        .onAppear { routeDeepLink() }
+        .onChange(of: session.pendingDeepLink) { routeDeepLink() }
+    }
+
+    /// Teens have no Inbox, so every notification lands on Today; a `.task`
+    /// additionally opens that task's detail.
+    private func routeDeepLink() {
+        guard let link = session.pendingDeepLink else { return }
+        if case let .task(id) = link { deepLinkedTaskID = id }
+        selection = .today
+        session.clearDeepLink()
     }
 }
 

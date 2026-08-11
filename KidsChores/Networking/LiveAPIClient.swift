@@ -54,6 +54,23 @@ extension LiveAPIClient: AuthService {
                         body: try encode(request), requiresAuth: false),
             as: AuthTokens.self)
     }
+
+    func link(_ request: LinkRequest) async throws -> AuthTokens {
+        try await http.send(
+            HTTPRequest(method: "POST", path: "/v1/auth/link",
+                        body: try encode(request), requiresAuth: false),
+            as: AuthTokens.self)
+    }
+}
+
+// MARK: - PushService
+
+extension LiveAPIClient: PushService {
+    func updatePushToken(_ token: String?) async throws {
+        try await http.send(
+            HTTPRequest(method: "PATCH", path: "/v1/auth/push-token",
+                        body: try encode(PushTokenRequest(pushToken: token))))
+    }
 }
 
 // MARK: - AccountService
@@ -77,19 +94,23 @@ extension LiveAPIClient: HouseholdService {
     }
 
     func updateHousehold(name: String?, timezone: String?, pointsLabel: String?,
-                         excusedPayoutPolicy: ExcusedPayoutPolicy?, gracePeriodHours: Int?) async throws -> Household {
+                         excusedPayoutPolicy: ExcusedPayoutPolicy?, gracePeriodHours: Int?,
+                         taskReminderMinutesBeforeDue: Int?) async throws -> Household {
         struct Body: Encodable {
             let name: String?, timezone: String?
             let pointsLabel: String?, excusedPayoutPolicy: ExcusedPayoutPolicy?, gracePeriodHours: Int?
+            let taskReminderMinutesBeforeDue: Int?
             enum CodingKeys: String, CodingKey {
                 case name, timezone
                 case pointsLabel = "points_label"
                 case excusedPayoutPolicy = "excused_payout_policy"
                 case gracePeriodHours = "grace_period_hours"
+                case taskReminderMinutesBeforeDue = "task_reminder_minutes_before_due"
             }
         }
         let body = Body(name: name, timezone: timezone, pointsLabel: pointsLabel,
-                        excusedPayoutPolicy: excusedPayoutPolicy, gracePeriodHours: gracePeriodHours)
+                        excusedPayoutPolicy: excusedPayoutPolicy, gracePeriodHours: gracePeriodHours,
+                        taskReminderMinutesBeforeDue: taskReminderMinutesBeforeDue)
         return try await http.send(
             HTTPRequest(method: "PATCH", path: "/v1/household", body: try encode(body)),
             as: Household.self)
@@ -107,6 +128,12 @@ extension LiveAPIClient: HouseholdService {
 
     func deleteMember(id: String) async throws {
         try await http.send(HTTPRequest(method: "DELETE", path: "/v1/household/members/\(id)"))
+    }
+
+    func generateLinkCode(memberID: String) async throws -> LinkCodeResponse {
+        try await http.send(
+            HTTPRequest(method: "POST", path: "/v1/household/members/\(memberID)/link-code"),
+            as: LinkCodeResponse.self)
     }
 
     func verifyPIN(memberID: String, pin: String) async throws -> VerifyPINResponse {

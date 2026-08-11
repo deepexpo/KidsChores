@@ -78,7 +78,7 @@
       <EnvironmentVariables>
          <EnvironmentVariable
             key = "API_BASE_URL"
-            value = "http://10.24.42.6:8000"
+            value = "https://kidschores-api.fly.dev"
             isEnabled = "YES">
          </EnvironmentVariable>
       </EnvironmentVariables>

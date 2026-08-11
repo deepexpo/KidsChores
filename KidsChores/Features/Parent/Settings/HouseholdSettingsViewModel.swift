@@ -24,6 +24,8 @@ final class HouseholdSettingsViewModel {
     var pointsLabel = "points"
     var payoutPolicy: ExcusedPayoutPolicy = .excusedPaysNothing
     var gracePeriodHours = 24
+    /// Lead time (minutes) for the teen "task due soon" push, 5–1440.
+    var reminderMinutes = 60
 
     var isSaving = false
     var errorMessage: String?
@@ -44,6 +46,7 @@ final class HouseholdSettingsViewModel {
             pointsLabel = h.pointsLabel
             payoutPolicy = h.excusedPayoutPolicy == .unknown ? .excusedPaysNothing : h.excusedPayoutPolicy
             gracePeriodHours = h.gracePeriodHours
+            reminderMinutes = h.taskReminderMinutesBeforeDue ?? 60
             state = .loaded
         } catch {
             state = .failed(Self.message(for: error))
@@ -67,7 +70,8 @@ final class HouseholdSettingsViewModel {
                 timezone: timezone,
                 pointsLabel: pointsLabel.trimmingCharacters(in: .whitespaces),
                 excusedPayoutPolicy: payoutPolicy,
-                gracePeriodHours: gracePeriodHours)
+                gracePeriodHours: gracePeriodHours,
+                taskReminderMinutesBeforeDue: reminderMinutes)
             didSave = true
         } catch {
             errorMessage = Self.message(for: error)
